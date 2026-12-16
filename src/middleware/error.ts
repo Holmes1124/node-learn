@@ -1,0 +1,28 @@
+import type { ErrorRequestHandler } from "express";
+import { ZodError } from "zod";
+import { HttpError } from "../lib/errors.js";
+
+// 错误处理中间件，express靠参数个数来区分中间件（4个参数是错误中间件）
+export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  // Zod 错误处理
+  if (err instanceof ZodError) {
+    res.status(400).json({
+      error: {
+        code: "VALIDATION",
+        message: "invalid body",
+        details: err.flatten(),
+      },
+    });
+    return;
+  }
+  if (err instanceof HttpError) {
+    res.status(err.status).json({
+      error: { code: err.code, message: err.message },
+    });
+    return;
+  }
+  console.error(err);
+  res.status(500).json({
+    error: { code: "INTERNAL", message: "internal error" },
+  });
+};

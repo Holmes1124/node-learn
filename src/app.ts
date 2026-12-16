@@ -1,60 +1,30 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
-import {
-  HttpError,
-  readJson,
-  requestId,
-  sendError,
-  sendJson,
-} from "./lib/http.js";
-import * as store from "./notes/store.js";
+import express from "express";
+import cors from "cors";
+import { env } from "./config.js";
+import { authRouter } from "./routes/auth.js";
+import { tasksRouter } from "./routes/tasks.js";
+import { errorHandler } from "./middleware/error.js";
 
-export async function handler(
-  req: IncomingMessage,
-  res: ServerResponse,
-): Promise<void> {
-  const rid = requestId(req);
-  res.setHeader("x-request-id", rid);
+export function createApp() {
+  const app = express();
+  // 跨域处理
+  app.use(
+    cors({
+      origin: env.CORS_ORIGIN,
+      credentials: false,
+    }),
+  );
+  // Express 内置的请求体解析中间件：
+  // 把 Content-Type: application/json 的请求体解析成对象，挂到 req.body 上
+  app.use(express.json({ limit: "100kb" }));
 
-  try {
-    const url = new URL(req.url ?? "/", "http://localhost");
-    const { pathname } = url;
-    const method = req.method ?? "GET";
+  app.get("/health", (_req, res) => {
+    res.json({ ok: true });
+  });
 
-    if (method === "GET" && pathname === "/health") {
-      sendJson(res, 200, { ok: true });
-      return;
-    }
+  app.use("/auth", authRouter);
+  app.use("/tasks", tasksRouter);
 
-    if (method === "GET" && pathname === "/notes") {
-      sendJson(res, 200, { items: store.listNotes() });
-      return;
-    }
-
-    const noteMatch = pathname.match(/^\/notes\/([^/]+)$/);
-    if (noteMatch) {
-      const id = decodeURIComponent(noteMatch[1]!);
-      if (method === "GET") {
-        sendJson(res, 200, store.getNote(id));
-        return;
-      }
-      if (method === "DELETE") { 
-        store.deleteNote(id);
-        res.writeHead(204);
-        res.end();
-        return;
-      }
-    }
-
-    if (method === "POST" && pathname === "/notes") {
-      // req（IncomingMessage）是一个 Readable 流，它实现了异步可迭代协议
-      const body = await readJson<{ title: string; body?: string }>(req);
-      const note = store.createNote(body);
-      sendJson(res, 201, note);
-      return;
-    }
-
-    throw new HttpError(404, "NOT_FOUND", "route not found");
-  } catch (err) {
-    sendError(res, err, rid);
-  }
+  app.use(errorHandler);
+  return app;
 }
