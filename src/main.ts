@@ -1,19 +1,29 @@
 import { createApp } from "./app.js";
 import { env } from "./config.js";
 import { prisma } from "./db.js";
+import { redis } from "./redis.js";
 
 const app = createApp();
 const server = app.listen(env.PORT, () => {
   console.info(`http://localhost:${env.PORT}`);
 });
 
+let shuttingDown = false;
+
 function shutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
   console.info("shutdown", signal);
   server.close(async () => {
-    // 断开数据库连接
-    await prisma.$disconnect();
-    // 正常退出
-    process.exit(0);
+    try {
+      // 断开数据库和 Redis；quit 会等未完成命令后再关连接
+      await prisma.$disconnect();
+      await redis.quit();
+      process.exit(0);
+    } catch (e) {
+      console.error(e);
+      process.exit(1);
+    }
   });
   // 如果10秒后还没有关闭，则强制退出
   setTimeout(() => process.exit(1), 10_000).unref();

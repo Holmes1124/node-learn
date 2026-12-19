@@ -64,5 +64,5 @@ export async function verifyLogin(
 
 /** 对外返回的用户信息，去掉 passwordHash */
 export function publicUser(u: User) {
-  return { id: u.id, email: u.email, name: u.name };
+  return { id: u.id, email: u.email, name: u.name, role: u.role };
 }

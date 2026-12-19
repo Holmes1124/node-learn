@@ -13,6 +13,7 @@ model User {
   name         String?
   posts        Post[]
   createdAt    DateTime @default(now())
+  role         String   @default("USER")
 }
 
 model Post {

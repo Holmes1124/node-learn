@@ -1,10 +1,13 @@
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { env } from "../config.js";
+import { prisma } from "../db.js";
 import { HttpError } from "../lib/errors.js";
 
-/** 已鉴权请求：在普通 Request 上挂了当前用户 id */
-export type AuthedRequest = Request & { userId: string };
+export type UserRole = "USER" | "ADMIN";
+
+/** 已鉴权请求：在普通 Request 上挂了当前用户 id 和角色 */
+export type AuthedRequest = Request & { userId: string; userRole: UserRole };
 
 /** JWT payload：用标准 claim `sub` 存用户 id */
 type JwtPayload = { sub: string };
@@ -16,13 +19,13 @@ export function signToken(userId: string): string {
 
 /**
  * 鉴权中间件：校验 Authorization: Bearer <token>，
- * 通过后把 userId 写入 req，失败则 next(HttpError) 交给错误中间件。
+ * 通过后把 userId / userRole 写入 req，失败则 next(HttpError) 交给错误中间件。
  */
-export function requireAuth(
+export async function requireAuth(
   req: Request,
   _res: Response,
   next: NextFunction,
-): void {
+): Promise<void> {
   try {
     const header = req.headers.authorization;
     // 必须是 Bearer 方案
@@ -33,7 +36,17 @@ export function requireAuth(
     // 验签并解析 payload；签名不对或过期会抛错
     const payload = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
     if (!payload.sub) throw new HttpError(401, "UNAUTHORIZED", "invalid token");
-    (req as AuthedRequest).userId = payload.sub;
+
+    // 角色以数据库为准，改角色后不必等旧 token 过期
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, role: true },
+    });
+    if (!user) throw new HttpError(401, "UNAUTHORIZED", "invalid token");
+
+    const authed = req as AuthedRequest;
+    authed.userId = user.id;
+    authed.userRole = user.role === "ADMIN" ? "ADMIN" : "USER";
     next();
   } catch (e) {
     // 统一转成 HttpError，走全局 errorHandler

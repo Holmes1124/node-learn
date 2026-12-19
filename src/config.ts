@@ -13,6 +13,8 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string(),
   /** PostgreSQL 连接串 */
   DATABASE_URL: z.string().min(1),
+  /** Redis 连接串 */
+  REDIS_URL: z.string().min(1),
 });
 
 /** 解析后的环境配置，供 app / main 等模块直接使用 */
@@ -21,4 +23,5 @@ export const env = envSchema.parse({
   JWT_SECRET: process.env.JWT_SECRET,
   CORS_ORIGIN: process.env.CORS_ORIGIN,
   DATABASE_URL: process.env.DATABASE_URL,
+  REDIS_URL: process.env.REDIS_URL,
 });
