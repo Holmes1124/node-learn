@@ -1,5 +1,7 @@
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
 import { env } from "./config.js";
 import { uploadDir } from "./lib/upload.js";
 import { authRouter } from "./routes/auth.js";
@@ -9,11 +11,29 @@ import { errorHandler } from "./middleware/error.js";
 
 export function createApp() {
   const app = express();
-  // 跨域处理
+
+  // CORS 放最前：预检和后续 429/4xx 响应都能带上跨域头
   app.use(
     cors({
       origin: env.CORS_ORIGIN,
       credentials: false,
+    }),
+  );
+  // 安全响应头，降低 XSS、点击劫持、MIME 嗅探等常见风险
+  app.use(
+    helmet({
+      contentSecurityPolicy: false, // 禁用 CSP
+      crossOriginEmbedderPolicy: false, // 避免和某些前端资源策略冲突
+    }),
+  );
+  // 登录限流：放在 json 解析前，超限请求不必读 body
+  app.use(
+    "/auth/login",
+    rateLimit({
+      windowMs: 60_000,
+      max: 20,
+      standardHeaders: true,
+      legacyHeaders: false,
     }),
   );
   // Express 内置的请求体解析中间件：
