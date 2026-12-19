@@ -11,6 +11,8 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(16),
   /** 允许跨域的前端源，默认 Vite 开发地址 */
   CORS_ORIGIN: z.string(),
+  /** PostgreSQL 连接串 */
+  DATABASE_URL: z.string().min(1),
 });
 
 /** 解析后的环境配置，供 app / main 等模块直接使用 */
@@ -18,4 +20,5 @@ export const env = envSchema.parse({
   PORT: process.env.PORT,
   JWT_SECRET: process.env.JWT_SECRET,
   CORS_ORIGIN: process.env.CORS_ORIGIN,
+  DATABASE_URL: process.env.DATABASE_URL,
 });

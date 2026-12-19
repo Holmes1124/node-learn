@@ -2,7 +2,7 @@ import express from "express";
 import cors from "cors";
 import { env } from "./config.js";
 import { authRouter } from "./routes/auth.js";
-import { tasksRouter } from "./routes/tasks.js";
+import { postsRouter } from "./routes/posts.js";
 import { errorHandler } from "./middleware/error.js";
 
 export function createApp() {
@@ -23,7 +23,7 @@ export function createApp() {
   });
 
   app.use("/auth", authRouter);
-  app.use("/tasks", tasksRouter);
+  app.use("/posts", postsRouter);
 
   app.use(errorHandler);
   return app;
