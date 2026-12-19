@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import { Prisma } from "@prisma/client";
+import { MulterError } from "multer";
 import { ZodError } from "zod";
 import { HttpError } from "../lib/errors.js";
 
@@ -19,6 +20,16 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof HttpError) {
     res.status(err.status).json({
       error: { code: err.code, message: err.message },
+    });
+    return;
+  }
+  if (err instanceof MulterError) {
+    const tooLarge = err.code === "LIMIT_FILE_SIZE";
+    res.status(400).json({
+      error: {
+        code: "VALIDATION",
+        message: tooLarge ? "file too large" : err.message,
+      },
     });
     return;
   }
