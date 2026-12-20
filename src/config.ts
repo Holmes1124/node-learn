@@ -15,6 +15,10 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   /** Redis 连接串 */
   REDIS_URL: z.string().min(1),
+  /** 日志级别；测试环境默认 silent，其它默认 info */
+  LOG_LEVEL: z
+    .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+    .default(process.env.NODE_ENV === "test" ? "silent" : "info"),
 });
 
 /** 解析后的环境配置，供 app / main 等模块直接使用 */
@@ -24,4 +28,5 @@ export const env = envSchema.parse({
   CORS_ORIGIN: process.env.CORS_ORIGIN,
   DATABASE_URL: process.env.DATABASE_URL,
   REDIS_URL: process.env.REDIS_URL,
+  LOG_LEVEL: process.env.LOG_LEVEL,
 });

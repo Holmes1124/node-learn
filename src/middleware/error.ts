@@ -3,9 +3,10 @@ import { Prisma } from "@prisma/client";
 import { MulterError } from "multer";
 import { ZodError } from "zod";
 import { HttpError } from "../lib/errors.js";
+import { logger } from "../lib/logger.js";
 
 // 错误处理中间件，express靠参数个数来区分中间件（4个参数是错误中间件）
-export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   // Zod 错误处理
   if (err instanceof ZodError) {
     res.status(400).json({
@@ -42,7 +43,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     });
     return;
   }
-  console.error(err);
+  (req.log ?? logger).error({ err }, "unhandled error");
   res.status(500).json({
     error: { code: "INTERNAL", message: "internal error" },
   });
