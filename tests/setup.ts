@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 
-if (existsSync(".env")) {
-  process.loadEnvFile(".env");
+if (existsSync(".env.example")) {
+  process.loadEnvFile(".env.example");
 }
 
 if (process.env.NODE_ENV === "test") {

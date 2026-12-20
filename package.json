@@ -4,11 +4,12 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "tsx watch --env-file=.env src/main.ts",
+    "dev": "tsx watch --env-file=.env.example src/main.ts",
     "build": "tsc",
-    "start": "node --env-file=.env dist/src/main.js",
+    "start": "node --env-file=.env.example dist/src/main.js",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "release": "node scripts/release.mjs"
   },
   "keywords": [],
   "author": "",

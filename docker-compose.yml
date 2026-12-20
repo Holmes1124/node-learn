@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: blog
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -27,10 +27,10 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/blog
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/blog
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: change-me-in-real-deploy
-      CORS_ORIGIN: http://localhost:5173
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-real-deploy}
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://holmes1124.top}
       PORT: "3000"
       NODE_ENV: production
       LOG_LEVEL: info

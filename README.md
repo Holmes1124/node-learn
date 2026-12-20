@@ -27,10 +27,10 @@
 
 ## 环境变量
 
-复制并按本机情况修改 `.env`：
+本机开发直接使用 `.env.example`。`npm run dev`、`npm start`、测试和 Prisma 都读取这份文件。
 
 ```env
-CORS_ORIGIN=http://localhost:5173
+CORS_ORIGIN=https://holmes1124.top
 JWT_SECRET=dev-only-change-me
 PORT=3000
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/blog
@@ -43,9 +43,12 @@ LOG_LEVEL=info
 | `PORT` | HTTP 端口，默认 `3000` |
 | `JWT_SECRET` | JWT 签名密钥，至少 16 个字符 |
 | `CORS_ORIGIN` | 允许跨域的前端源 |
-| `DATABASE_URL` | PostgreSQL 连接串 |
-| `REDIS_URL` | Redis 连接串 |
+| `DATABASE_URL` | 本机 Node 连接 PostgreSQL 的地址，开发时用 `localhost` |
+| `REDIS_URL` | 本机 Node 连接 Redis 的地址，开发时用 `localhost` |
 | `LOG_LEVEL` | 日志级别，默认 `info` |
+| `POSTGRES_PASSWORD` | 给 Docker Compose 用，写在服务器 `.env` 里；本机 `npm run dev` 不读它 |
+
+`.env.example` 里的 `localhost` 只给宿主机上的 Node 用。Docker 容器里的 API 会改连 Compose 服务名 `db` 和 `redis`。
 
 ## 本地开发
 
@@ -104,7 +107,41 @@ docker compose down
 docker compose down -v
 ```
 
-正式环境请把 `docker-compose.yml` 里的 `JWT_SECRET` 换成更强的密钥。
+正式环境在服务器项目目录手动创建一份 `.env`，至少包含：
+
+```env
+JWT_SECRET=换成至少16位的强密钥
+CORS_ORIGIN=https://你的前端域名
+POSTGRES_PASSWORD=换成更强的数据库密码
+```
+
+服务器上的 `.env` 不要写 `DATABASE_URL=...localhost...`。Compose 会让 API 容器连接 `db` 和 `redis`。这份文件已被 Git 忽略，不要提交。
+
+## GitHub Actions 发布
+
+普通推 `main` 不会自动部署。先 `git push`，再：
+
+```bash
+yarn release
+```
+
+`yarn release` 会提交并推送 `.release`，GitHub Actions 发现这个文件变化后，先跑测试，再 SSH 到腾讯云服务器执行：
+
+```bash
+git fetch origin main
+git reset --hard origin/main
+docker compose up --build -d
+```
+
+仓库 Settings → Secrets and variables → Actions 里需要配置：
+
+| Secret | 说明 |
+| --- | --- |
+| `SSH_HOST` | 服务器公网 IP |
+| `SSH_USER` | 登录用户，当前机器是 `root` |
+| `SSH_PRIVATE_KEY` | 专门给 GitHub Actions 用的 SSH 私钥 |
+
+服务器上还要先准备好 Docker，以及 `/root/node-learn/.env`。第一次也可以手动 clone 项目并启动，之后交给 Actions 更新。
 
 ## 接口
 
