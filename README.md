@@ -107,41 +107,96 @@ docker compose down
 docker compose down -v
 ```
 
-正式环境在服务器项目目录手动创建一份 `.env`，至少包含：
+## 腾讯云部署
 
-```env
-JWT_SECRET=换成至少16位的强密钥
-CORS_ORIGIN=https://你的前端域名
-POSTGRES_PASSWORD=换成更强的数据库密码
+当前服务器是 TencentOS，登录用户是 `root`。部署目录为 `/root/node-learn`。
+
+访问地址：
+
+```text
+http://服务器公网IP:3000
+http://服务器公网IP:3000/health
 ```
 
-服务器上的 `.env` 不要写 `DATABASE_URL=...localhost...`。Compose 会让 API 容器连接 `db` 和 `redis`。这份文件已被 Git 忽略，不要提交。
+`https://holmes1124.top` 是文档站域名，不是这个 API。`CORS_ORIGIN` 只表示允许哪个前端来调接口。
 
-## GitHub Actions 发布
+### 1. 服务器准备
 
-普通推 `main` 不会自动部署。先 `git push`，再：
+安装 Docker、Compose 和 Git 后确认：
+
+```bash
+docker version
+docker compose version
+git --version
+```
+
+安全组需要放行 `3000`。如果入站规则已经是 IPv4 `ALL` 允许，就不用再单独加。
+
+### 2. 准备 GitHub Actions 的 SSH 密钥
+
+在本机生成专用密钥，并把公钥放到服务器：
+
+```bash
+ssh-keygen -t ed25519 -C "github-actions-node-learn" -f ~/.ssh/node-learn-deploy -N ""
+ssh-copy-id -i ~/.ssh/node-learn-deploy.pub root@服务器公网IP
+ssh -i ~/.ssh/node-learn-deploy root@服务器公网IP
+```
+
+公钥会写入服务器的 `/root/.ssh/authorized_keys`。GitHub 里只保存私钥。
+
+### 3. 配置 GitHub Secrets
+
+打开仓库 **Settings → Secrets and variables → Actions → Repository secrets**，新增：
+
+| Secret | 说明 |
+| --- | --- |
+| `SSH_HOST` | 服务器公网 IP |
+| `SSH_USER` | `root` |
+| `SSH_PRIVATE_KEY` | `~/.ssh/node-learn-deploy` 的完整私钥，包含 `BEGIN` / `END` 头尾 |
+
+### 4. 在服务器创建生产 `.env`
+
+这份文件不会进 Git，需要手动创建：
+
+```bash
+mkdir -p /root/node-learn
+cat > /root/node-learn/.env <<'EOF'
+JWT_SECRET=至少16位的强密钥
+CORS_ORIGIN=https://holmes1124.top
+POSTGRES_PASSWORD=postgres
+EOF
+chmod 600 /root/node-learn/.env
+```
+
+不要把本机开发用的 `DATABASE_URL=...localhost...` 写进服务器 `.env`。Compose 会让 API 容器连接 `db` 和 `redis`。
+
+如果目录里先有了 `.env`，部署脚本会先把仓库 clone 到临时目录，再同步代码，并保留这份 `.env`。
+
+### 5. 发布
+
+普通推 `main` 不会自动部署。先提交并推送代码：
+
+```bash
+git push
+```
+
+再执行：
 
 ```bash
 yarn release
 ```
 
-`yarn release` 会提交并推送 `.release`，GitHub Actions 发现这个文件变化后，先跑测试，再 SSH 到腾讯云服务器执行：
+`yarn release` 会提交并推送 `.release`。GitHub Actions 发现这个文件变化后，先跑测试，再 SSH 到服务器更新代码并执行：
 
 ```bash
-git fetch origin main
-git reset --hard origin/main
 docker compose up --build -d
 ```
 
-仓库 Settings → Secrets and variables → Actions 里需要配置：
+进度看仓库的 Actions 页面。成功后访问：
 
-| Secret | 说明 |
-| --- | --- |
-| `SSH_HOST` | 服务器公网 IP |
-| `SSH_USER` | 登录用户，当前机器是 `root` |
-| `SSH_PRIVATE_KEY` | 专门给 GitHub Actions 用的 SSH 私钥 |
-
-服务器上还要先准备好 Docker，以及 `/root/node-learn/.env`。第一次也可以手动 clone 项目并启动，之后交给 Actions 更新。
+```bash
+curl http://服务器公网IP:3000/health
+```
 
 ## 接口
 

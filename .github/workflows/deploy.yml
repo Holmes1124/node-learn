@@ -74,13 +74,18 @@ jobs:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script_stop: true
           command_timeout: 20m
           script: |
             set -eu
             APP_DIR=/root/node-learn
+            REPO=https://github.com/Holmes1124/node-learn.git
+            mkdir -p "$APP_DIR"
+            # 目录可能已存在，因为事先放了生产 .env；这时不能直接 clone 进去
             if [ ! -d "$APP_DIR/.git" ]; then
-              git clone https://github.com/Holmes1124/node-learn.git "$APP_DIR"
+              TMP_DIR=$(mktemp -d)
+              git clone "$REPO" "$TMP_DIR/src"
+              cp -a "$TMP_DIR/src"/. "$APP_DIR"/
+              rm -rf "$TMP_DIR"
             fi
             cd "$APP_DIR"
             git fetch origin main
